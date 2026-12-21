@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reserva de energía antes de un corte</title>
+<style>
+  :root { --fondo:#f4f6f8; --tarjeta:#fff; --texto:#1d2733; --suave:#6b7785; --linea:#e2e7ec;
+          --azul:#1f6feb; --verde:#1a9e55; --rojo:#d1373b; --naranja:#e8890c; --gris:#b9c1c9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fondo); color:var(--texto); }
+  header { background:#16212d; color:#fff; padding:14px 18px; }
+  header h1 { margin:0; font-size:18px; font-weight:600; }
+  header p { margin:3px 0 0; font-size:13px; color:#aab6c3; }
+  nav { display:flex; gap:4px; background:#16212d; padding:0 12px; }
+  nav button { background:none; border:0; color:#aab6c3; padding:10px 14px; font-size:14px; cursor:pointer; border-bottom:3px solid transparent; }
+  nav button.activo { color:#fff; border-bottom-color:var(--azul); }
+  main { max-width:1100px; margin:0 auto; padding:14px; }
+  .grilla { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); }
+  .tarjeta { background:var(--tarjeta); border:1px solid var(--linea); border-radius:10px; padding:14px 16px; }
+  .tarjeta h2 { margin:0 0 10px; font-size:15px; }
+  .ancha { grid-column:1/-1; }
+  .suave { color:var(--suave); font-size:13px; }
+  .fila { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .chip { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; color:#fff; }
+  .datos { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-top:10px; }
+  .dato { background:var(--fondo); border-radius:8px; padding:8px 10px; }
+  .dato b { display:block; font-size:18px; }
+  .dato span { font-size:12px; color:var(--suave); }
+  .bateria { position:relative; height:26px; background:var(--fondo); border-radius:6px; overflow:hidden; margin-top:8px; }
+  .bateria .nivel { height:100%; background:var(--verde); transition:width .4s; }
+  .bateria .marca { position:absolute; top:0; bottom:0; width:2px; }
+  .bateria .texto { position:absolute; left:10px; top:4px; font-weight:700; font-size:14px; }
+  .circuito { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid var(--linea); }
+  .foco { width:16px; height:16px; border-radius:50%; display:inline-block; margin-right:8px; vertical-align:-3px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--linea); }
+  th { color:var(--suave); font-weight:600; }
+  img.figura { width:100%; border:1px solid var(--linea); border-radius:8px; margin-top:10px; }
+  .paso { display:flex; gap:12px; margin:12px 0; }
+  .paso .num { flex:none; width:28px; height:28px; border-radius:50%; background:var(--azul); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .oculto { display:none; }
+  svg text { font-size:10px; fill:var(--suave); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Reserva de energía antes de un corte programado</h1>
+  <p>Raspberry Pi 4 · modelo difuso (clustering) · Open-Meteo · Shelly Pro 4PM</p>
+</header>
+<nav>
+  <button data-pestana="vivo" class="activo">En vivo</button>
+  <button data-pestana="reporte">Reporte</button>
+  <button data-pestana="como">Cómo funciona</button>
+</nav>
+
+<main>
+  <!-- ======================= EN VIVO ======================= -->
+  <section id="vivo" class="grilla">
+    <div class="tarjeta ancha" id="demo">
+      <h2>Prueba con los focos</h2>
+      <p class="suave">Cargando…</p>
+    </div>
+    <div class="tarjeta ancha oculto" id="ahorro"></div>
+    <div class="tarjeta" id="clima">
+      <h2>Pronóstico del clima (Open-Meteo, Cumbayá)</h2>
+      <p class="suave">Sin pronóstico todavía. En la Raspberry: <code>python3 clima.py</code></p>
+    </div>
+    <div class="tarjeta" id="decision">
+      <h2>Próximo corte y aviso</h2>
+      <p class="suave">Sin decisión todavía. En la Raspberry: <code>python3 decidir.py</code></p>
+    </div>
+  </section>
+
+  <!-- ======================= REPORTE ======================= -->
+  <section id="reporte" class="oculto">
+    <div id="lista-pruebas" class="grilla"></div>
+  </section>
+
+  <!-- ======================= CÓMO FUNCIONA ======================= -->
+  <section id="como" class="oculto">
+    <div class="tarjeta">
+      <h2>¿Qué hace el sistema?</h2>
+      <p>Antes de un corte de luz programado decide <b>cuánta energía hay que tener guardada en la batería</b>
+      para pasar el corte, y durante el corte <b>apaga los circuitos menos importantes</b> solo si la batería no alcanza.
+      El circuito crítico (la refrigeradora) nunca se apaga.</p>
+      <div class="paso"><div class="num">1</div><div><b>Datos reales.</b> Tres meses y medio de la instalación solar del profesor
+        (consumo, paneles, batería) cada 15 minutos.</div></div>
+      <div class="paso"><div class="num">2</div><div><b>Entrenamiento.</b> Se simularon miles de cortes sobre esos días y para cada
+        uno se calculó la reserva ideal. Con eso se entrenó un modelo difuso Takagi-Sugeno por <i>clustering con
+        predefuzzificación óptima</i>: cada grupo de datos parecidos es una regla.</div></div>
+      <div class="paso"><div class="num">3</div><div><b>Antes del corte.</b> La Raspberry descarga el pronóstico de Open-Meteo,
+        mira el horario de cortes y el consumo típico, y el modelo dice la reserva. Da un aviso: a qué % llevar la batería y desde qué hora.</div></div>
+      <div class="paso"><div class="num">4</div><div><b>Durante el corte.</b> Cada 15 minutos revisa si la energía que queda alcanza
+        hasta que vuelva la luz. Si no alcanza, le pide al Shelly que apague el circuito menos importante. Si sobra, lo vuelve a prender.</div></div>
+      <div class="paso"><div class="num">5</div><div><b>Oficina sin paneles.</b> La batería se carga de la red antes del corte. Si no va a
+        llegar a tiempo, se apagan los circuitos no esenciales para que el cargador tenga más potencia.</div></div>
+      <div class="paso"><div class="num">6</div><div><b>Casa sin batería ni paneles (modo ahorro).</b> El Shelly mide cada circuito.
+        Si la casa pasa del límite de potencia, apaga el circuito menos importante; en el horario de ahorro apaga lo no esencial.
+        La refrigeradora nunca se apaga.</div></div>
+      <p class="suave">Todo corre en la Raspberry dentro de la red local. El Shelly se controla por su API local (HTTP y JSON), sin nube.</p>
+    </div>
+  </section>
+</main>
+
+<script>
+const COLOR = { "con red":"var(--azul)", "cargando":"var(--naranja)", "CORTE":"var(--rojo)", "terminado":"var(--gris)" };
+let pestana = "vivo";
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("activo", x === b));
+  pestana = b.dataset.pestana;
+  ["vivo","reporte","como"].forEach(id => document.getElementById(id).classList.toggle("oculto", id !== pestana));
+  if (pestana === "reporte") reporte();
+});
+
+async function leer(url) {
+  try { const r = await fetch(url, {cache:"no-store"}); return r.ok ? await r.json() : null; }
+  catch (e) { return null; }
+}
+const txt = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const modoTexto = m => m === "con_sistema" ? "con el sistema" : "sin el sistema";
+
+/* Gráfica de la batería: línea del SOC, franja gris = corte, rojo = mínimo, verde = objetivo */
+function grafica(h, socMin, socObj) {
+  const W = 640, H = 170, iz = 30, ab = 18, n = Math.max(h.soc.length, 2);
+  const X = i => iz + (W - iz - 6) * i / (n - 1), Y = v => 6 + (H - ab - 6) * (1 - v / 100);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  h.corte.forEach((c, i) => { if (c) s += `<rect x="${X(i)}" y="6" width="${(W-iz-6)/(n-1)}" height="${H-ab-6}" fill="#eceff2"/>`; });
+  [0, 25, 50, 75, 100].forEach(v => s += `<line x1="${iz}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e7ec"/><text x="2" y="${Y(v)+3}">${v}%</text>`);
+  s += `<line x1="${iz}" x2="${W-6}" y1="${Y(socMin)}" y2="${Y(socMin)}" stroke="#d1373b" stroke-dasharray="4 3"/>`;
+  s += `<line x1="${iz}" x2="${W-6}" y1="${Y(socObj)}" y2="${Y(socObj)}" stroke="#1a9e55" stroke-dasharray="4 3"/>`;
+  s += `<polyline fill="none" stroke="#1f6feb" stroke-width="2.5" points="${h.soc.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>`;
+  h.hora.forEach((t, i) => { if (i % 4 === 0) s += `<text x="${X(i)-12}" y="${H-4}">${t}</text>`; });
+  return s + "</svg>";
+}
+
+function pintarDemo(e) {
+  const caja = document.getElementById("demo");
+  if (!e) { caja.innerHTML = `<h2>Prueba con los focos</h2><p class="suave">No hay ninguna prueba todavía. En la Raspberry: <code>python3 controlador.py --paso 5</code></p>`; return; }
+  const lugar = e.lugar === "oficina" ? "Oficina (batería cargada de la red)" : "Casa (paneles + batería)";
+  const circ = e.circuitos.map(c => `
+    <div class="circuito"><div><span class="foco" style="background:${c.prendido ? "#f5c518" : "#cfd5db"}"></span>
+      ${txt(c.nombre)} <span class="suave">${c.critico ? "· crítico" : c.esencial ? "· esencial" : "· no esencial"}</span></div>
+      <div><b>${c.prendido ? "ON" : "OFF"}</b> <span class="suave">${c.w} W</span></div></div>`).join("");
+  caja.innerHTML = `
+    <div class="fila"><h2>Prueba "${txt(e.nombre)}" · ${lugar} · ${modoTexto(e.modo)}</h2>
+      <span class="chip" style="background:${COLOR[e.estado] || "var(--gris)"}">${e.estado}</span></div>
+    <div class="fila"><div style="font-size:34px;font-weight:700">${e.hora}</div>
+      <div class="suave" style="text-align:right">${txt(e.mensaje)}<br>Día reproducido: ${e.dia}</div></div>
+    <div class="bateria"><div class="nivel" style="width:${e.soc}%;background:${e.soc < e.soc_min + 5 ? "var(--rojo)" : "var(--verde)"}"></div>
+      <div class="marca" style="left:${e.soc_min}%;background:var(--rojo)"></div>
+      <div class="marca" style="left:${e.soc_objetivo}%;background:#0b6b38"></div>
+      <div class="texto">Batería ${e.soc} %</div></div>
+    <p class="suave">Línea roja: mínimo que no se usa (${e.soc_min} %). Línea verde: reserva que pide el modelo (${e.soc_objetivo} %).</p>
+    <div class="datos">
+      <div class="dato"><b>${e.corte_inicio}–${e.corte_fin}</b><span>corte (${e.duracion_h} h)</span></div>
+      <div class="dato"><b>${e.reserva_kwh} kWh</b><span>reserva que pide el modelo</span></div>
+      <div class="dato"><b>${e.sol_esperado_kwh} kWh</b><span>sol esperado en el corte</span></div>
+      <div class="dato"><b>${e.consumo_tipico_kwh} kWh</b><span>consumo típico en el corte</span></div>
+      <div class="dato"><b>${e.soc_inicial} %</b><span>batería ${e.lugar === "oficina" ? "al empezar a cargar" : "al llegar al corte"}</span></div>
+    </div>
+    ${grafica(e.historial, e.soc_min, e.soc_objetivo)}
+    ${circ ? `<h2 style="margin-top:10px">Circuitos (medidos por el Shelly)</h2>${circ}` : ""}`;
+}
+
+function pintarClima(p, r) {
+  if (!p || !p.hourly) return;
+  const h = p.hourly, ahora = new Date();
+  const idx = h.time.map((t, i) => i).filter(i => new Date(h.time[i]) > ahora).slice(0, 24);
+  if (!idx.length) return;
+  const W = 640, H = 130, iz = 30, ab = 18, bw = (W - iz) / idx.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  idx.forEach((i, k) => {
+    const g = h.shortwave_radiation[i] || 0, alto = (H - ab - 8) * Math.min(g, 1000) / 1000;
+    const lluvia = (h.precipitation_probability[i] || 0) >= 50;
+    s += `<rect x="${iz + k*bw + 1}" y="${H-ab-alto}" width="${bw-2}" height="${alto}" fill="${lluvia ? "#7aa7d9" : "#f2b632"}"/>`;
+    if (k % 3 === 0) s += `<text x="${iz + k*bw}" y="${H-4}">${h.time[i].slice(11,16)}</text>`;
+  });
+  [0, 500, 1000].forEach(v => { const y = H - ab - (H-ab-8)*v/1000; s += `<text x="0" y="${y+3}">${v}</text>`; });
+  s += "</svg>";
+  document.getElementById("clima").innerHTML = `
+    <h2>Pronóstico del clima (Open-Meteo, Cumbayá)</h2>
+    <p class="suave">Radiación solar en las próximas 24 h (W/m²). Barras azules: probable lluvia.</p>${s}
+    ${r ? `<div class="datos">
+      <div class="dato"><b>${r.energia_solar_kwh} kWh</b><span>energía solar esperada (${r.horas} h)</span></div>
+      <div class="dato"><b>${r.horas_sol_util} h</b><span>horas de sol útil</span></div>
+      <div class="dato"><b>${r.nubosidad_prom ?? "-"} %</b><span>nubosidad promedio</span></div>
+      <div class="dato"><b>${r.prob_lluvia_max ?? "-"} %</b><span>prob. de lluvia máxima</span></div>
+    </div><p class="suave">Consultado: ${r.consultado} (${r.estado})</p>` : ""}`;
+}
+
+function pintarDecision(d) {
+  if (!d) return;
+  const ini = new Date(d.corte_inicio), prep = new Date(d.preparar_desde);
+  const f = t => t.toLocaleString("es-EC", {weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+  document.getElementById("decision").innerHTML = `
+    <h2>Próximo corte y aviso</h2>
+    <div class="datos">
+      <div class="dato"><b>${f(ini)}</b><span>inicio del corte (${d.duracion_h} h) · ${txt(d.sector)}</span></div>
+      <div class="dato"><b>${d.reserva_kwh} kWh</b><span>reserva que pide el modelo</span></div>
+      <div class="dato"><b>${d.soc_objetivo} %</b><span>llevar la batería a</span></div>
+      <div class="dato"><b>${f(prep)}</b><span>desde</span></div>
+      <div class="dato"><b>${d.entradas.solar_esperada_kwh} kWh</b><span>sol esperado (${txt(d.fuente_clima)})</span></div>
+      <div class="dato"><b>${d.entradas.consumo_tipico_kwh} kWh</b><span>consumo típico</span></div>
+    </div>`;
+}
+
+
+/* Modo ahorro: potencia total contra el límite, circuitos y energía ahorrada */
+function graficaAhorro(h, limite) {
+  const W = 640, H = 150, iz = 34, ab = 18, n = Math.max(h.total_w.length, 2);
+  const tope = Math.max(...h.total_w, limite || 0, 50) * 1.15;
+  const X = i => iz + (W - iz - 6) * i / (n - 1), Y = v => 6 + (H - ab - 6) * (1 - v / tope);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  [0, 0.5, 1].forEach(f => { const v = Math.round(tope * f / 10) * 10;
+    s += `<line x1="${iz}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e2e7ec"/><text x="0" y="${Y(v)+3}">${v} W</text>`; });
+  if (limite) s += `<line x1="${iz}" x2="${W-6}" y1="${Y(limite)}" y2="${Y(limite)}" stroke="#d1373b" stroke-dasharray="4 3"/>`;
+  s += `<polyline fill="none" stroke="#1f6feb" stroke-width="2.5" points="${h.total_w.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>`;
+  const paso = Math.max(1, Math.ceil(n / 6));
+  h.hora.forEach((t, i) => { if (i % paso === 0) s += `<text x="${X(i)-18}" y="${H-4}">${t}</text>`; });
+  return s + "</svg>";
+}
+
+function pintarAhorro(e) {
+  const caja = document.getElementById("ahorro");
+  if (!e) { caja.classList.add("oculto"); return; }
+  caja.classList.remove("oculto");
+  caja.style.order = e.activo ? -1 : 0;
+  const reglas = [e.limite_w ? `límite ${e.limite_w} W` : "", e.desde ? `horario de ahorro ${e.desde}–${e.hasta}` : ""].filter(x => x).join(" · ");
+  const pasa = e.limite_w && e.total_w > e.limite_w;
+  const circ = e.circuitos.map(c => `
+    <div class="circuito"><div><span class="foco" style="background:${c.prendido ? "#f5c518" : "#cfd5db"}"></span>
+      ${txt(c.nombre)} <span class="suave">${c.critico ? "· crítico" : c.esencial ? "· esencial" : "· no esencial"}</span></div>
+      <div><b>${c.prendido ? "ON" : "OFF"}</b> <span class="suave">${c.w} W${c.apagado_min ? ` · apagado ${c.apagado_min} min` : ""}</span></div></div>`).join("");
+  caja.innerHTML = `
+    <div class="fila"><h2>Modo ahorro · casa sin batería ni paneles · ${txt(reglas)}</h2>
+      <span class="chip" style="background:${e.activo ? "var(--verde)" : "var(--gris)"}">${e.activo ? "midiendo" : "terminado"}</span></div>
+    <div class="fila"><div style="font-size:34px;font-weight:700;color:${pasa ? "var(--rojo)" : "inherit"}">${e.total_w} W</div>
+      <div class="suave" style="text-align:right">potencia de la casa ahora (${e.hora})<br>con todo prendido serían unos ${e.sin_sistema_w} W</div></div>
+    <div class="datos">
+      <div class="dato"><b>${e.ahorro_pct} %</b><span>energía ahorrada</span></div>
+      <div class="dato"><b>${e.energia_con_wh} Wh</b><span>consumo con el sistema</span></div>
+      <div class="dato"><b>${e.energia_sin_wh} Wh</b><span>con todo prendido</span></div>
+      ${e.desde ? `<div class="dato"><b>${e.en_horario ? "sí" : "no"}</b><span>dentro del horario de ahorro</span></div>` : ""}
+    </div>
+    ${graficaAhorro(e.historial, e.limite_w)}
+    <p class="suave">Línea azul: potencia total medida por el Shelly.${e.limite_w ? " Línea roja: límite." : ""}</p>
+    <h2 style="margin-top:10px">Circuitos (medidos por el Shelly)</h2>${circ}`;
+}
+
+async function reporte() {
+  const lista = await leer("/api/pruebas") || [];
+  const caja = document.getElementById("lista-pruebas");
+  if (!lista.length) { caja.innerHTML = `<div class="tarjeta">Todavía no hay pruebas terminadas.</div>`; return; }
+  caja.innerHTML = lista.map(p => {
+    const c = p.con_sistema, s = p.sin_sistema, ref = c || s;
+    const nombres = Object.keys(ref.apagados_min);
+    const col = (r, k) => r ? r[k] : "-";
+    const apag = (r, n) => !r ? "-" : r.apagados_min[n] ? `apagado ${r.apagados_min[n]} min` : "prendido todo el corte";
+    return `<div class="tarjeta ancha">
+      <h2>Prueba "${txt(p.nombre)}" · ${ref.lugar} · corte ${ref.corte_inicio}–${ref.corte_fin} del ${ref.dia}</h2>
+      <p class="suave">Sol esperado ${ref.sol_esperado_kwh} kWh · consumo típico ${ref.consumo_tipico_kwh} kWh ·
+        el modelo pide ${ref.reserva_kwh} kWh (batería al ${ref.soc_objetivo} %)</p>
+      <table><tr><th></th><th>Con el sistema</th><th>Sin el sistema</th></tr>
+        <tr><td>Batería al empezar el corte</td><td>${col(c,"soc_al_empezar_corte")} %</td><td>${col(s,"soc_al_empezar_corte")} %</td></tr>
+        ${nombres.map(n => `<tr><td>${txt(n)}</td><td>${apag(c,n)}</td><td>${apag(s,n)}</td></tr>`).join("")}
+        <tr><td>Batería al final del corte</td><td>${col(c,"soc_final")} %</td><td>${col(s,"soc_final")} %</td></tr>
+      </table>
+      ${p.figura ? `<img class="figura" src="${p.figura}?t=${Date.now()}" alt="Figura de la prueba">` :
+        `<p class="suave">Para la figura: <code>python3 graficar_demo.py --nombre ${txt(p.nombre)}</code></p>`}
+    </div>`;
+  }).join("");
+}
+
+async function actualizar() {
+  if (pestana === "vivo") {
+    pintarDemo(await leer("/datos/estado.json"));
+    pintarAhorro(await leer("/datos/ahorro_estado.json"));
+    pintarClima(await leer("/datos/ultimo_pronostico.json"), await leer("/datos/resumen_clima.json"));
+    pintarDecision(await leer("/datos/decision.json"));
+  }
+}
+actualizar();
+setInterval(actualizar, 1000);
+</script>
+</body>
+</html>
