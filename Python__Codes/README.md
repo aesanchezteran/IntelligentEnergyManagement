@@ -32,7 +32,7 @@ También tiene un modo ahorro para casas sin batería ni paneles, que solo neces
 ```
 sudo apt install -y python3-numpy python3-pandas python3-matplotlib
 git clone https://github.com/aesanchezteran/IntelligentEnergyManagement.git
-cd IntelligentEnergyManagement
+cd IntelligentEnergyManagement/Python__Codes
 mkdir datos
 ```
 
@@ -41,7 +41,7 @@ La carpeta `datos/` no está en el repositorio porque tiene los datos de la inst
 ## Orden de uso
 
 ```
-python3 recortar_vrm.py          # una vez, con el archivo del VRM
+python3 recortar_vrm.py datosTodo.xlsx   # una vez, con el archivo del VRM
 python3 preparar_datos.py
 python3 entrenar.py
 python3 clima.py --guardar
